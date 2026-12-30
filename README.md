@@ -1,5 +1,11 @@
 # KnowBase — Digital Solution9 Engineering Portfolio
 
+<!-- DS9-discovery -->
+**Document search and knowledge base software — full-stack source code and local demo.**
+
+React and FastAPI; local document search and revision history. Explore the documented setup and scope before adapting it; local portfolio MVP, not a hosted production service.
+<!-- /DS9-discovery -->
+
 <!-- DS9-visitor-intro -->
 **Find the document, then understand how it changed.**
 
