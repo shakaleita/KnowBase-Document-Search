@@ -1,5 +1,7 @@
 # KnowBase — Digital Solution9 Engineering Portfolio
 
+[العربية](README.ar.md) · English edition
+
 <!-- DS9-discovery -->
 **Document search and knowledge base software — full-stack source code and local demo.**
 
