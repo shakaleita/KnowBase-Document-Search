@@ -2,6 +2,10 @@
 
 # KnowBase — البحث في المستندات
 
+
+![مخطط آلية عمل KnowBase](docs/portfolio-cover.svg)
+
+
 **الحلول الرقمية 9 | هندسة تطبيقات الويب**
 
 [النسخة الإنجليزية](README.md) · [تحميل الشفرة المصدرية](https://github.com/shakaleita/KnowBase-Document-Search/archive/refs/heads/main.zip) · [نتائج الاختبارات](https://github.com/shakaleita/KnowBase-Document-Search/actions)
