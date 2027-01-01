@@ -113,7 +113,7 @@ export default function ProjectExtras({request,refresh}) {
     } catch(err) {setStatus(`Action failed: ${err.message}`);} finally {setLoading(false);}
   }
   useEffect(()=>{if(CONFIG.auto){load();}},[]);
-  return <section className="panel enhancements" id="insights" aria-label="Advanced project tools">
+  return <><section className="panel enhancements" id="insights" aria-label="Advanced project tools">
     <div className="panelhead"><div><span className="eyebrow">ADVANCED TOOLS / VERSION 0.3</span><h2>{CONFIG.title}</h2><p className="insight-description">{CONFIG.description}</p></div><span className="chip">Live API</span></div>
     <form className="insight-form" onSubmit={load}>
       <div className="insight-inputs"><FieldSet fields={CONFIG.fields} values={filters} update={update(setFilters)}/></div>
@@ -123,5 +123,12 @@ export default function ProjectExtras({request,refresh}) {
     <Result data={data}/>
     {CONFIG.action&&<div className="insight-action"><h3>{CONFIG.action.title}</h3><form onSubmit={perform} className="insight-form"><div className="insight-inputs"><FieldSet fields={CONFIG.action.fields} values={actionFields} update={update(setActionFields)}/></div><button className="secondary" disabled={loading} type="submit">{loading?'Working…':'Run action'}</button></form><Result data={result}/></div>}
     {status&&<p role="status" className="insight-status">{status}</p>}
-  </section>;
+  </section><ReviewedWorkflow request={request} refresh={refresh}/></>;
+}
+function ReviewedWorkflow({request,refresh}){
+ const [id,setId]=useState(''),[revision,setRevision]=useState(''),[history,setHistory]=useState([]),[preview,setPreview]=useState(null),[busy,setBusy]=useState(false),[status,setStatus]=useState('');
+ async function load(){setBusy(true);setHistory([]);setPreview(null);setRevision('');try{if(!Number.isSafeInteger(Number(id))||Number(id)<1)throw Error('Enter a valid document ID');setHistory(await request('/api/documents/'+Number(id)+'/history'));setStatus('Choose a stored revision.');}catch(e){setStatus(e.message)}finally{setBusy(false)}}
+ async function inspect(){setBusy(true);setPreview(null);try{const r=await request('/api/documents/'+Number(id)+'/restore-preview/'+Number(revision));setPreview(r);setStatus('No changes committed.');}catch(e){setStatus(e.message)}finally{setBusy(false)}}
+ async function commit(){if(!preview)return;setBusy(true);try{await request('/api/documents/'+Number(id)+'/restore/'+Number(revision)+'?expected_sha256='+encodeURIComponent(preview.current_sha256),{method:'POST'});setStatus('Revision restored. Previous content preserved in history.');setHistory([]);setRevision('');await refresh();}catch(e){setStatus('Restore not confirmed: '+e.message)}finally{setPreview(null);setBusy(false)}}
+ return <section className="panel"><span className="eyebrow">DOCUMENT RECOVERY / REVIEW</span><h2>Review a revision before restoring</h2><label>Document ID<input type="number" min="1" disabled={busy} value={id} onChange={e=>{setId(e.target.value);setHistory([]);setRevision('');setPreview(null)}}/></label><button disabled={busy} onClick={load}>Load revision history</button><label>Revision<select value={revision} disabled={busy||!history.length} onChange={e=>{setRevision(e.target.value);setPreview(null)}}><option value="">Select revision</option>{history.map(x=><option key={x.id} value={x.id}>#{x.id} · {x.title} · {x.changed_at}</option>)}</select></label><button disabled={busy||!revision} onClick={inspect}>Preview restore</button>{preview&&<div className="insight-action"><p>Changed fields: {preview.changed_fields.join(', ')||'None'}</p><pre style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere',maxHeight:400,overflow:'auto'}}>{preview.diff||'No body differences'}</pre>{preview.truncated&&<p>Diff truncated; inspect full revision before applying.</p>}<button disabled={busy||preview.truncated} onClick={commit}>Restore reviewed revision</button></div>}<p role="status">{status}</p></section>
 }
