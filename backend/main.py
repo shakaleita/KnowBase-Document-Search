@@ -104,12 +104,13 @@ def document_history(document_id:int):
         return rows(con.execute('SELECT * FROM document_revisions WHERE document_id=? ORDER BY id DESC',(document_id,)))
 
 @app.post('/api/documents/{document_id}/restore/{revision_id}')
-def restore_document(document_id:int,revision_id:int):
+def restore_document(document_id:int,revision_id:int,expected_sha256:str|None=None):
     """Restore an earlier document snapshot and preserve the current version."""
     with db() as con:
         con.execute('BEGIN IMMEDIATE')
         current=con.execute('SELECT * FROM documents WHERE id=?',(document_id,)).fetchone()
         if not current:raise HTTPException(404,'Document not found')
+        if expected_sha256 is not None and revision_digest(current)!=expected_sha256:raise HTTPException(409,'Document changed; review again')
         snapshot=con.execute('SELECT * FROM document_revisions WHERE id=? AND document_id=?',
                              (revision_id,document_id)).fetchone()
         if not snapshot:raise HTTPException(404,'Revision not found')
@@ -121,3 +122,17 @@ def restore_document(document_id:int,revision_id:int):
 
 from security import install_auth
 install_auth(app,DB)
+
+import hashlib,json
+def revision_digest(row):
+    return hashlib.sha256(json.dumps([row[k] for k in ('title','body','source','category')],ensure_ascii=False,separators=(',',':')).encode()).hexdigest()
+
+@app.get('/api/documents/{document_id}/restore-preview/{revision_id}')
+def preview_restore(document_id:int,revision_id:int):
+    import difflib
+    with db() as con:
+        current=con.execute('SELECT * FROM documents WHERE id=?',(document_id,)).fetchone()
+        snapshot=con.execute('SELECT * FROM document_revisions WHERE id=? AND document_id=?',(revision_id,document_id)).fetchone()
+        if not current or not snapshot:raise HTTPException(404,'Document or revision not found')
+        diff=''.join(difflib.unified_diff(current['body'].splitlines(True),snapshot['body'].splitlines(True),fromfile='current',tofile='revision'))
+        return {'current_sha256':revision_digest(current),'changed_fields':[k for k in ('title','body','source','category') if current[k]!=snapshot[k]],'diff':diff[:100000],'truncated':len(diff)>100000,'preview_only':True}
