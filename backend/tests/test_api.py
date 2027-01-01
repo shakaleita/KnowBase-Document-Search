@@ -74,3 +74,16 @@ def test_restore_revision_preserves_history_and_updates_full_text_index():
     after=client.get(f'/api/documents/{ident}/history').json()
     assert any(row['body']=='Replacement ocean' for row in after)
     assert client.post(f'/api/documents/{ident}/restore/999999').status_code==404
+
+
+def test_reviewed_restore_rejects_changed_document():
+    d=client.post('/api/items',json={'title':'Restore QA','body':'original'}).json()['id']
+    assert client.put(f'/api/items/{d}',json={'title':'Restore QA','body':'second'}).status_code==200
+    rid=client.get(f'/api/documents/{d}/history').json()[0]['id']
+    preview=client.get(f'/api/documents/{d}/restore-preview/{rid}').json()
+    assert preview['preview_only'] and preview['changed_fields']==['body']
+    assert client.put(f'/api/items/{d}',json={'title':'Restore QA','body':'third'}).status_code==200
+    route=f'/api/documents/{d}/restore/{rid}'
+    assert client.post(route,params={'expected_sha256':preview['current_sha256']}).status_code==409
+    fresh=client.get(f'/api/documents/{d}/restore-preview/{rid}').json()
+    assert client.post(route,params={'expected_sha256':fresh['current_sha256']}).json()['body']=='original'
