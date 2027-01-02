@@ -9,7 +9,6 @@ from pathlib import Path
 
 DB = Path(os.environ.get("APP_DB", str(Path(__file__).parent / "app.db")))
 app = FastAPI(title=APP_TITLE, version="0.3.0")
-app.add_middleware(CORSMiddleware, allow_origins=os.getenv("CORS_ORIGINS", "http://localhost:5173").split(","), allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
 
 @contextmanager
 def db():
@@ -62,7 +61,9 @@ def create_item(d:Document):
 @app.get('/api/search')
 def search(q:str):
     if not q.strip():return []
-    terms=' OR '.join('"'+t.replace('"','')+'"' for t in q.split()[:8] if t.replace('"',''))
+    # A NUL byte ends the string early inside SQLite's full-text query parser.
+    words=q.replace('\x00',' ').split()[:8]
+    terms=' OR '.join('"'+t.replace('"','')+'"' for t in words if t.replace('"',''))
     if not terms:return []
     with db() as c:
         return rows(c.execute("SELECT d.id,d.title,d.source,d.category,snippet(doc_fts,1,'[',']','...',18) AS snippet FROM doc_fts JOIN documents d ON d.id=doc_fts.rowid WHERE doc_fts MATCH ? ORDER BY bm25(doc_fts) LIMIT 20",(terms,)))
@@ -125,6 +126,8 @@ def restore_document(document_id:int,revision_id:int,expected_sha256:str|None=No
 
 from security import install_auth
 install_auth(app,DB)
+# Added after the auth guard so it wraps it: a browser must be able to read 401 and 429 replies.
+app.add_middleware(CORSMiddleware, allow_origins=os.getenv("CORS_ORIGINS", "http://localhost:5173").split(","), allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
 
 import hashlib,json
 def revision_digest(row):
