@@ -56,6 +56,8 @@ def create_item(d:Document):
     if not d.title.strip() or not d.body.strip():raise HTTPException(422,'Document requires title and body')
     with db() as c:
         cur=c.execute('INSERT INTO documents(title,body,source,category) VALUES(?,?,?,?)',(d.title,d.body,d.source,d.category))
+        # SQLite can reuse a deleted id; a new document starts with no history.
+        c.execute('DELETE FROM document_revisions WHERE document_id=?',(cur.lastrowid,))
         return dict(c.execute('SELECT * FROM documents WHERE id=?',(cur.lastrowid,)).fetchone())
 @app.get('/api/search')
 def search(q:str):
@@ -90,6 +92,7 @@ def delete_document(document_id: int):
     with db() as con:
         if not con.execute('DELETE FROM documents WHERE id=?',(document_id,)).rowcount:
             raise HTTPException(404,'Document not found')
+        con.execute('DELETE FROM document_revisions WHERE document_id=?',(document_id,))
 
 
 setup("""CREATE TABLE IF NOT EXISTS document_revisions(
